@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase Image Uploader</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f4f4f9;
+        }
+        .container {
+            background: #fff;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 1.5rem;
+        }
+        input[type="file"] {
+            margin-bottom: 1rem;
+            padding: 0.5rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.3s ease;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        #message {
+            margin-top: 1rem;
+            font-weight: bold;
+            color: #555;
+        }
+        .preview {
+            margin-top: 1.5rem;
+            max-width: 100%;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Firebase Image Uploader</h1>
+        <input type="file" id="imageInput" accept="image/*">
+        <button id="uploadButton">Upload Image</button>
+        <p id="message"></p>
+        <img id="imagePreview" class="preview" alt="Image Preview">
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.3.1/firebase-app.js";
+        import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.3.1/firebase-storage.js";
+        import { getDatabase, ref as databaseRef, set } from "https://www.gstatic.com/firebasejs/10.3.1/firebase-database.js";
+
+        // Aapki Firebase config details
+        const firebaseConfig = {
+            apiKey: "AIzaSyBRTGz_G8DBvQbvF8YwGCN9rre-F8GGTD8",
+            authDomain: "room-finder-v1.firebaseapp.com",
+            databaseURL: "https://room-finder-v1-default-rtdb.firebaseio.com",
+            projectId: "room-finder-v1",
+            storageBucket: "room-finder-v1.appspot.com",
+            messagingSenderId: "156456101448",
+            appId: "1:156456101448:web:2639d6d24d58862043da7d",
+            measurementId: "G-3QCM5F74WQ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const storage = getStorage(app);
+        const database = getDatabase(app);
+
+        const imageInput = document.getElementById('imageInput');
+        const uploadButton = document.getElementById('uploadButton');
+        const messageElement = document.getElementById('message');
+        const imagePreview = document.getElementById('imagePreview');
+
+        // Image preview dikhane ke liye
+        imageInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    imagePreview.src = e.target.result;
+                    imagePreview.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            } else {
+                imagePreview.style.display = 'none';
+            }
+        });
+
+        uploadButton.addEventListener('click', async () => {
+            const file = imageInput.files[0];
+            
+            if (!file) {
+                messageElement.textContent = "⚠️ Please select a file first.";
+                return;
+            }
+            
+            messageElement.textContent = "⏳ Uploading...";
+            imagePreview.style.display = 'none';
+
+            // Image ko storage mein upload karein
+            const storageReference = storageRef(storage, `images/${Date.now()}_${file.name}`);
+
+            try {
+                const snapshot = await uploadBytes(storageReference, file);
+                console.log('Uploaded a blob or file!');
+
+                // Upload hone ke baad download URL lein
+                const downloadURL = await getDownloadURL(snapshot.ref);
+                console.log('File available at', downloadURL);
+
+                // Download URL ko Realtime Database mein save karein
+                const newPostKey = Date.now();
+                const databaseReference = databaseRef(database, `images/${newPostKey}`);
+                
+                await set(databaseReference, {
+                    url: downloadURL,
+                    name: file.name,
+                    uploadDate: new Date().toISOString()
+                });
+
+                messageElement.textContent = "✅ Image uploaded and URL saved successfully!";
+                imageInput.value = ''; // Input field ko reset karein
+            } catch (error) {
+                console.error("Upload failed", error);
+                messageElement.textContent = "❌ Upload failed: " + error.message;
+            }
+        });
+    </script>
+
+</body>
+</html>
